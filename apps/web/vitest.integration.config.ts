@@ -6,6 +6,8 @@ export default defineConfig({
     include: ["tests/**/*.dbtest.ts"],
     environment: "node",
     fileParallelism: false,
+    // No .dbtest.ts files exist until Task 2; an empty run is success, not failure.
+    passWithNoTests: true,
   },
   resolve: { alias: { "@": path.resolve(__dirname) } },
 });
