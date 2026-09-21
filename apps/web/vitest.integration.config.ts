@@ -6,7 +6,9 @@ export default defineConfig({
     include: ["tests/**/*.dbtest.ts"],
     environment: "node",
     fileParallelism: false,
-    // No .dbtest.ts files exist until Task 2; an empty run is success, not failure.
+    // Keeps a fresh checkout green before any *.dbtest.ts file exists. The trade-off is
+    // that a broken `include` glob also reads green, so check the run reports the tests
+    // you expect rather than trusting the exit code alone.
     passWithNoTests: true,
   },
   resolve: { alias: { "@": path.resolve(__dirname) } },

@@ -72,8 +72,9 @@ Tests are vitest, split in two:
 
 - `test:unit` — pure logic (path validation, log parsing, session primitives, Y.Doc round-trips).
   No Docker, no network.
-- `test:integration` — Postgres-backed `*.dbtest.ts` files, run with `DBTEST=1` against the dev
-  database.
+- `test:integration` — Postgres-backed `*.dbtest.ts` files, run against the local dev database.
+  `tests/guard.ts` refuses to run them against anything but `localhost:5441` unless `DBTEST=1` is
+  set by hand, so the script must NOT set that variable itself.
 
 The Docker image build gates on `typecheck` + `test:unit` only, because integration tests need a
 live Postgres and cannot run inside an image build. `./restart.sh --test` runs both locally.
