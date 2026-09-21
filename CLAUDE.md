@@ -21,7 +21,7 @@ TexLeaf/
 │   ├── web/                   # Next.js 16, pnpm, flat layout (app/ components/ lib/ tests/ drizzle/)
 │   ├── sync/                  # Hocuspocus/Yjs WebSocket server — not yet present (plans 2 and 3)
 │   └── compiler/              # TeX Live + bubblewrap HTTP service — not yet present (plans 2 and 3)
-└── packages/shared/           # zod schemas, log parser, path validation
+└── packages/shared/           # path validation + constants today; zod schemas and the log parser arrive with plans 2-3
 ```
 
 `AGENTS.md` is a standing warning: this is Next.js 16, not the Next.js in your training data.
@@ -51,7 +51,7 @@ pnpm build              # production build of apps/web
 | Database | PostgreSQL 18 + Drizzle ORM, hand-reviewed SQL migrations |
 | Auth | Firebase Auth (Google + Apple SSO), verified server-side with `firebase-admin` |
 | Sessions | Own `sessions` table; httpOnly cookie, SameSite=Lax, 30 days. Named `__Host-texleaf_session` in production, `texleaf_session` elsewhere (see below) |
-| Route guard | `withUser()` from `lib/auth.ts` wraps a handler — a *thrown* `Response` becomes a 500 in the App Router, so the guard returns the 401 instead of throwing it |
+| Route guard | `withUser()` from `lib/auth.ts` wraps a handler — a *thrown* `Response` becomes a 500 in the App Router, so the guard returns the 401 instead of throwing it. It also runs the Origin check on mutating methods |
 | Real-time | Yjs CRDT over a Hocuspocus WebSocket service (`apps/sync`), one Y.Doc per text file |
 | Compile | `apps/compiler` — TeX Live + `latexmk` under bubblewrap, never on the proxy network |
 | Storage | Cloudflare R2 for binaries and built PDFs; text lives in Postgres as Yjs docs |
@@ -125,8 +125,9 @@ in production, with no error in any log. `FIREBASE_SERVICE_ACCOUNT_B64` is delib
 
 ⚠️ **`APP_ORIGIN` must equal the exact origin the app is served on**, scheme and host included
 (`https://texleaf.versesoftware.org`, no trailing slash, not the apex, not `http://`). The
-Origin/CSRF check in `lib/auth.ts` compares against it, so a mismatch makes **every mutating route
-403** while GETs keep working — which reads as "sign-in is broken" rather than as a config error.
+Origin/CSRF check lives in **`lib/origin.ts`** (`originAllowed`), called by `withUser` and by each
+`/api/auth/*` route, and compares against it — so a mismatch makes **every mutating route 403**
+while GETs keep working, which reads as "sign-in is broken" rather than as a config error.
 
 ### Remaining human steps (Task 4)
 
@@ -206,7 +207,12 @@ Tests are vitest, split in two:
   No Docker, no network.
 - `test:integration` — Postgres-backed `*.dbtest.ts` files, run against the local dev database.
   `tests/guard.ts` refuses to run them against anything but `localhost:5441` unless `DBTEST=1` is
-  set by hand, so the script must NOT set that variable itself.
+  set by hand, so the script must NOT set that variable itself. Two files exist today:
+  `tests/db.dbtest.ts` (schema round-trip) and `tests/auth-exchange.dbtest.ts` (the whole
+  sign-in → `/api/me` → logout path, plus cross-origin, expired-session and cookie-tossing cases).
+
+Component tests are `*.test.tsx` and opt into jsdom with a `// @vitest-environment jsdom`
+docblock; everything else runs in `node`.
 
 The Docker image build gates on `typecheck` + `test:unit` only, because integration tests need a
 live Postgres and cannot run inside an image build. `./restart.sh --test` runs both locally.
@@ -219,3 +225,7 @@ live Postgres and cannot run inside an image build. `./restart.sh --test` runs b
   approval. The image builds and runs locally against the dev Postgres (`/api/health` →
   `{"status":"ok"}`, `/api/health/ready` → `{"status":"ok","db":"ok"}`); the Coolify resource,
   the DNS record, Uptime Kuma and deploy-freshness are not set up yet.
+- **2026-09-21** — final-review fix wave: `NEXT_PUBLIC_*` build args declared in the Dockerfile and
+  compose (without them Coolify's Build Variables were silently discarded), `__Host-` session
+  cookie, Origin check moved into `withUser`, verified-email gate, `/api/internal/*` secret gate,
+  Unicode-aware path validation, a proxy unit suite and React wired into vitest.
