@@ -14,8 +14,9 @@ tier and no feature gate — a single donation link is the only monetisation.
 ```
 TexLeaf/
 ├── CLAUDE.md, AGENTS.md, LICENSE (MIT), README.md
-├── docker-compose.yml         # dev Postgres — not yet present (plan 2)
-├── restart.sh                 # db + sync + web in one go — not yet present (plan 3)
+├── docker-compose.yml         # dev Postgres on :5441
+├── docker-compose.prod.yml    # Coolify "Docker Compose" resource — web + db
+├── restart.sh                 # everyday launcher (--reset|--db|--web|--test)
 ├── apps/
 │   ├── web/                   # Next.js 16, pnpm, flat layout (app/ components/ lib/ tests/ drizzle/)
 │   ├── sync/                  # Hocuspocus/Yjs WebSocket server — not yet present (plans 2 and 3)
@@ -40,7 +41,7 @@ pnpm lint               # eslint
 pnpm build              # production build of apps/web
 ```
 
-`./restart.sh [--reset|--db|--web|--test]` arrives with Task 3 and becomes the everyday launcher.
+`./restart.sh [--reset|--db|--web|--test]` is the everyday launcher.
 
 ## Architecture decisions
 
@@ -98,7 +99,7 @@ Environment variables to set on the resource:
 | Variable | Notes |
 |---|---|
 | `POSTGRES_PASSWORD` | generate with `openssl rand -base64 32`; the compose file builds `DATABASE_URL` from it |
-| `APP_ORIGIN` | `https://texleaf.versesoftware.org` |
+| `APP_ORIGIN` | **not a Coolify variable** — pinned as a literal in `docker-compose.prod.yml`; a value set in Coolify is ignored, so change it in that file |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | **Build Variable** |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | **Build Variable** |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | **Build Variable** |
