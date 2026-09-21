@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: texleaf-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: texleaf
+      POSTGRES_PASSWORD: texleaf
+      POSTGRES_DB: texleaf
+    ports:
+      - "5441:5432"
+    volumes:
+      - texleaf-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U texleaf -d texleaf"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  texleaf-pg:
