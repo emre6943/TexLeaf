@@ -108,20 +108,57 @@ Environment variables to set on the resource:
 | `NEXT_PUBLIC_DONATE_URL` | **Build Variable**, optional |
 | `FIREBASE_SERVICE_ACCOUNT_B64` | runtime only; never committed |
 
-⚠️ **The "Build Variable" trap.** Every `NEXT_PUBLIC_*` value is inlined by `next build`, which
-runs *inside the image build*. Coolify passes a variable to the build only when **Build Variable**
-is ticked on it. Leave it unticked and the value is an empty string in the browser bundle: the
-Google sign-in button silently disappears in production, with no error in any log. Tick it on
-every `NEXT_PUBLIC_*` variable.
+⚠️ **The "Build Variable" trap, and its second half.** Every `NEXT_PUBLIC_*` value is inlined by
+`next build`, which runs *inside the image build*. Getting a value in there takes **two** things,
+and both are load-bearing:
+
+1. **Build Variable** ticked on the variable in Coolify — that is what passes it to the build at
+   all. Still required.
+2. A matching `build.args` entry in `docker-compose.prod.yml` **and** a matching `ARG` line in
+   `apps/web/Dockerfile`. These are what *consume* it: Docker silently discards a build arg the
+   Dockerfile never declares, so a correctly-ticked variable still lands as an empty string.
+
+Miss either half and the browser bundle ships `""`: the Google sign-in button silently disappears
+in production, with no error in any log. `FIREBASE_SERVICE_ACCOUNT_B64` is deliberately **not** an
+`ARG` — build args are readable in `docker history`, and it is only needed at runtime.
 
 ⚠️ **`APP_ORIGIN` must equal the exact origin the app is served on**, scheme and host included
 (`https://texleaf.versesoftware.org`, no trailing slash, not the apex, not `http://`). The
 Origin/CSRF check in `lib/auth.ts` compares against it, so a mismatch makes **every mutating route
 403** while GETs keep working — which reads as "sign-in is broken" rather than as a config error.
 
-Also needed before the first deploy: an A record for `texleaf.versesoftware.org` in the
-`versesoftware.org` zone pointing at the VPS, and `texleaf.versesoftware.org` added to the
-Firebase console's authorised domains.
+### Remaining human steps (Task 4)
+
+Nothing below can be done from this repo; all of it waits on Emre.
+
+1. Create the Coolify **Docker Compose** resource as described above, with the FQDN on `web`.
+2. Set every variable in the table, **ticking Build Variable on all six `NEXT_PUBLIC_*` rows**.
+3. Add an A record for `texleaf.versesoftware.org` in the `versesoftware.org` zone pointing at the
+   VPS.
+4. Add `texleaf.versesoftware.org` to the Firebase console's authorised domains.
+5. Deploy, then **prove the sign-in button actually rendered** — this is the only check that
+   catches the build-arg trap, and it is invisible to any health probe:
+
+   ```bash
+   curl -s https://texleaf.versesoftware.org/login | grep -q "Continue with Google" && echo OK
+   ```
+
+   The same grep is how the image is verified locally before a deploy:
+
+   ```bash
+   docker build -f apps/web/Dockerfile \
+     --build-arg NEXT_PUBLIC_FIREBASE_API_KEY=x \
+     --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x \
+     --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID=x \
+     --build-arg NEXT_PUBLIC_FIREBASE_APP_ID=x -t texleaf-web .
+   docker run --rm -d --name texleaf-web-check -p 3013:3013 \
+     -e DATABASE_URL=postgres://texleaf:texleaf@host.docker.internal:5441/texleaf \
+     -e APP_ORIGIN=http://localhost:3013 texleaf-web
+   curl -s localhost:3013/login | grep -q "Continue with Google" && echo OK
+   docker rm -f texleaf-web-check
+   ```
+
+6. Add an Uptime Kuma monitor and a deploy-freshness entry.
 
 ## Environment Variables
 

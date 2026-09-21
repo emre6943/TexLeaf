@@ -2,15 +2,27 @@
 # set on the `web` service in its UI; no labels are hand-written here.
 #
 # TRAP: every NEXT_PUBLIC_* value is inlined by `next build`, which runs inside the
-# image build. Coolify only passes an env var to the build when "Build Variable" is
-# ticked on it. Leave it unticked and the value is empty in the browser bundle —
-# the Google sign-in button silently disappears in production with no error anywhere.
-# Tick Build Variable on every NEXT_PUBLIC_* variable.
+# image build, and it takes TWO things to get a value in there:
+#   1. "Build Variable" ticked on the variable in Coolify, so it is passed to the build;
+#   2. a matching `build.args` entry here AND a matching `ARG` in apps/web/Dockerfile,
+#      which are what actually consume it. Docker discards a build arg the Dockerfile
+#      never declares.
+# Miss either and the value is an empty string in the browser bundle — the Google
+# sign-in button silently disappears in production with no error anywhere.
+# FIREBASE_SERVICE_ACCOUNT_B64 is runtime-only and must never become a build arg:
+# build args are readable in `docker history`.
 services:
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID}
+        NEXT_PUBLIC_APPLE_SIGNIN: ${NEXT_PUBLIC_APPLE_SIGNIN:-}
+        NEXT_PUBLIC_DONATE_URL: ${NEXT_PUBLIC_DONATE_URL:-}
     environment:
       DATABASE_URL: postgres://texleaf:${POSTGRES_PASSWORD}@db:5432/texleaf
       APP_ORIGIN: https://texleaf.versesoftware.org
@@ -21,10 +33,17 @@ services:
       NEXT_PUBLIC_APPLE_SIGNIN: ${NEXT_PUBLIC_APPLE_SIGNIN:-}
       NEXT_PUBLIC_DONATE_URL: ${NEXT_PUBLIC_DONATE_URL:-}
       FIREBASE_SERVICE_ACCOUNT_B64: ${FIREBASE_SERVICE_ACCOUNT_B64}
+      # Shared secret for /api/internal/* (plan 3's sync service). Unset = every
+      # request under that prefix is denied, which is the safe default.
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-}
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
+    # Next gets a real window to drain in-flight requests on redeploy instead of
+    # Docker's 10s default. Plan 3's sync service needs this to flush Y.Docs; set
+    # the pattern here now.
+    stop_grace_period: 30s
 
   db:
     image: postgres:18-alpine

@@ -13,6 +13,19 @@ RUN pnpm install --frozen-lockfile
 ENV NODE_ENV=production
 COPY . .
 
+# `next build` inlines every NEXT_PUBLIC_* value at build time, and a build arg only
+# reaches the build if the Dockerfile DECLARES it. Ticking "Build Variable" in Coolify
+# is necessary but not sufficient: without these ARGs, Docker discards the values and
+# the bundle ships empty strings (the Google sign-in button silently disappears).
+# FIREBASE_SERVICE_ACCOUNT_B64 is deliberately NOT here: build args are readable in
+# the image history, and it is only ever needed at runtime.
+ARG NEXT_PUBLIC_FIREBASE_API_KEY
+ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_FIREBASE_APP_ID
+ARG NEXT_PUBLIC_APPLE_SIGNIN
+ARG NEXT_PUBLIC_DONATE_URL
+
 # Coolify deploys main on every push with no CI in front of it, so the gate lives
 # here: a red typecheck or unit suite MUST fail the image build. Integration tests
 # need Postgres and run in ./restart.sh --test, never in the image.
