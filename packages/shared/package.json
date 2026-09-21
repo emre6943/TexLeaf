@@ -1,0 +1,16 @@
+{
+  "name": "@texleaf/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:integration": "echo 'no integration tests'",
+    "lint": "echo 'no lint'"
+  },
+  "dependencies": { "zod": "^4.4.3" },
+  "devDependencies": { "typescript": "^5", "vitest": "^3.2.0", "@types/node": "^22" }
+}

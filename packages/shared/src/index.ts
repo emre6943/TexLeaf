@@ -1,0 +1,1 @@
+export { isSafeProjectPath } from "./paths";
