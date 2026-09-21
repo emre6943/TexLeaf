@@ -17,13 +17,25 @@ export const metadata: Metadata = {
   description: "Free, collaborative LaTeX editor",
 };
 
+const donateUrl = process.env.NEXT_PUBLIC_DONATE_URL;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <header className="flex items-center justify-between border-b border-black/10 px-6 py-3 dark:border-white/15">
+          <span className="font-semibold tracking-tight">TexLeaf</span>
+          {donateUrl && (
+            <a href={donateUrl} target="_blank" rel="noopener" className="text-sm underline">
+              Donate
+            </a>
+          )}
+        </header>
+        {children}
+      </body>
     </html>
   );
 }
