@@ -50,7 +50,7 @@ pnpm build              # production build of apps/web
 | Framework | Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4 |
 | Database | PostgreSQL 18 + Drizzle ORM, hand-reviewed SQL migrations |
 | Auth | Firebase Auth (Google + Apple SSO), verified server-side with `firebase-admin` |
-| Sessions | Own `sessions` table; httpOnly `texleaf_session` cookie, SameSite=Lax, 30 days |
+| Sessions | Own `sessions` table; httpOnly cookie, SameSite=Lax, 30 days. Named `__Host-texleaf_session` in production, `texleaf_session` elsewhere (see below) |
 | Route guard | `withUser()` from `lib/auth.ts` wraps a handler — a *thrown* `Response` becomes a 500 in the App Router, so the guard returns the 401 instead of throwing it |
 | Real-time | Yjs CRDT over a Hocuspocus WebSocket service (`apps/sync`), one Y.Doc per text file |
 | Compile | `apps/compiler` — TeX Live + `latexmk` under bubblewrap, never on the proxy network |
@@ -107,6 +107,7 @@ Environment variables to set on the resource:
 | `NEXT_PUBLIC_APPLE_SIGNIN` | **Build Variable**, optional |
 | `NEXT_PUBLIC_DONATE_URL` | **Build Variable**, optional |
 | `FIREBASE_SERVICE_ACCOUNT_B64` | runtime only; never committed |
+| `INTERNAL_SECRET` | runtime only; `x-internal-secret` for `/api/internal/*`. Unset ⇒ that prefix is denied entirely |
 
 ⚠️ **The "Build Variable" trap, and its second half.** Every `NEXT_PUBLIC_*` value is inlined by
 `next build`, which runs *inside the image build*. Getting a value in there takes **two** things,
@@ -159,6 +160,39 @@ Nothing below can be done from this repo; all of it waits on Emre.
    ```
 
 6. Add an Uptime Kuma monitor and a deploy-freshness entry.
+
+## Identity and sessions
+
+A handful of decisions here are deliberate and easy to "fix" wrongly.
+
+**The session cookie is `__Host-`-prefixed in production** — a deviation from the spec's flat
+`texleaf_session`, recorded here because it is load-bearing. TexLeaf shares the
+`versesoftware.org` apex with every other app on the VPS; a compromised sibling can set a
+`Domain=.versesoftware.org` cookie called `texleaf_session`, the browser then sends two cookies of
+that name, and the server has no way to tell which is ours. That is cookie tossing. The `__Host-`
+prefix is browser-enforced: such a cookie may only be set with `Secure`, `Path=/` and **no
+`Domain`**, so a sibling host cannot set it at all. Development keeps the plain name because
+`__Host-` requires `Secure` and `http://localhost:3013` is not. `sessionCookieName(nodeEnv)` in
+`lib/session-constants.ts` is the one place this is decided. As a second layer,
+`readSessionCookie` returns `null` when it sees more than one cookie of the name — neither can be
+trusted, so the user signs in again.
+
+**`users.email` is deliberately NOT unique.** Google and Apple hand out different `firebase_uid`s
+for the same human, so one person legitimately owns several rows with the same address; the unique
+key is `firebase_uid`. Plan 2's share-by-email must therefore look up the **most recent** user by
+email (`order by created_at desc limit 1`) rather than assume one row — a `unique` constraint added
+later would break Apple sign-in for anyone who first used Google.
+
+**An unverified email is rejected at exchange.** `verifyFirebaseIdToken` throws when
+`email_verified === false`, because plan 2 shares projects *by email* and an unverified address is
+an unclaimed one. A missing claim is allowed through: Google and Apple both set it, and absence is
+not an assertion of "unverified".
+
+**`/api/internal/*` is the service-to-service surface** (plan 3: the Hocuspocus sync service).
+`proxy.ts` requires `x-internal-secret` to equal `INTERNAL_SECRET`, compared character-by-character
+so the secret is not leaked through timing. With `INTERNAL_SECRET` unset the whole prefix is denied
+— an unconfigured deploy must not expose it. A valid secret currently still meets the session-cookie
+gate; when the sync service lands, add the prefix to the logged-out allowlist in `proxy.ts`.
 
 ## Environment Variables
 

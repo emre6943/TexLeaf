@@ -27,6 +27,12 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedId
   // anyway, and the app's own session is what we revoke, so keep it false.
   const decoded = await getAuth(adminApp()).verifyIdToken(idToken);
   if (!decoded.email) throw new Error("Firebase identity has no email.");
+  // An unverified email is an unowned email. Firebase will happily mint a token
+  // for one, and plan 2 shares projects BY email — accepting `false` here would
+  // let anyone claim someone else's address and receive their shares. `undefined`
+  // is allowed through: Google and Apple both set the claim, and a provider that
+  // omits it entirely is not asserting the address is unverified.
+  if (decoded.email_verified === false) throw new Error("Firebase email is not verified.");
   return {
     uid: decoded.uid,
     email: decoded.email,

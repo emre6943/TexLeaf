@@ -14,6 +14,11 @@ const { POST: exchange } = await import("@/app/api/auth/exchange/route");
 const { GET: me } = await import("@/app/api/me/route");
 const { POST: logout } = await import("@/app/api/auth/logout/route");
 const { db, schema } = await import("@/lib/db");
+const { withUser } = await import("@/lib/auth");
+const { SESSION_COOKIE, hashToken, newSessionToken } = await import("@/lib/session");
+
+// A throwaway route that does nothing but prove the wrapper let the call through.
+const guarded = withUser(async () => Response.json({ ok: true }));
 
 const ORIGIN = "http://localhost:3013";
 process.env.APP_ORIGIN = ORIGIN;
@@ -73,5 +78,64 @@ describe("auth exchange", () => {
     expect(out.status).toBe(204);
     const after = await me(new Request(`${ORIGIN}/api/me`, { headers: { cookie } }), ctx);
     expect(after.status).toBe(401);
+  });
+});
+
+describe("withUser", () => {
+  beforeAll(async () => {
+    assertLocalTestDb();
+  });
+
+  async function signedInCookie(): Promise<string> {
+    const res = await exchange(post("/api/auth/exchange", { firebase_id_token: "good" }));
+    expect(res.status).toBe(200);
+    return (res.headers.get("set-cookie") ?? "").split(";")[0];
+  }
+
+  it("403s a mutating call from another origin even with a valid cookie", async () => {
+    const cookie = await signedInCookie();
+    const res = await guarded(
+      new Request(`${ORIGIN}/api/whatever`, {
+        method: "POST",
+        headers: { cookie, origin: "https://evil.example" },
+      }),
+      ctx,
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Cross-origin request blocked." });
+  });
+
+  it("200s the same call from our own origin", async () => {
+    const cookie = await signedInCookie();
+    const res = await guarded(
+      new Request(`${ORIGIN}/api/whatever`, { method: "POST", headers: { cookie, origin: ORIGIN } }),
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("401s an expired session — the proxy sees a cookie, only the DB knows it is dead", async () => {
+    await signedInCookie();
+    const [user] = await db.select().from(schema.users).where(sql`${schema.users.firebaseUid} = 'uid-1'`);
+    const token = newSessionToken();
+    await db.insert(schema.sessions).values({
+      userId: user.id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() - 1000),
+    });
+
+    const res = await me(new Request(`${ORIGIN}/api/me`, { headers: { cookie: `${SESSION_COOKIE}=${token}` } }), ctx);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Unauthorized" });
+  });
+
+  it("401s when two cookies of the session name arrive (cookie tossing)", async () => {
+    const cookie = await signedInCookie();
+    const res = await me(
+      new Request(`${ORIGIN}/api/me`, { headers: { cookie: `${cookie}; ${SESSION_COOKIE}=attacker` } }),
+      ctx,
+    );
+    expect(res.status).toBe(401);
   });
 });

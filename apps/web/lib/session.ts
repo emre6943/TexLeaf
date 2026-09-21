@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 // Re-exported so every server-side caller keeps one import site; `proxy.ts` imports
 // them from lib/session-constants directly to stay free of node:crypto.
-export { SESSION_COOKIE, SESSION_TTL_MS } from "./session-constants";
+export { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieName } from "./session-constants";
 
 export function newSessionToken(): string {
   return randomBytes(32).toString("base64url");
