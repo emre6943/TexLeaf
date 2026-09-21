@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { APP_NAME } from "@texleaf/shared";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TexLeaf",
+  title: APP_NAME,
   description: "Free, collaborative LaTeX editor",
 };
 
@@ -27,9 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <header className="flex items-center justify-between border-b border-black/10 px-6 py-3 dark:border-white/15">
-          <span className="font-semibold tracking-tight">TexLeaf</span>
+          <span className="font-semibold tracking-tight">{APP_NAME}</span>
           {donateUrl && (
-            <a href={donateUrl} target="_blank" rel="noopener" className="text-sm underline">
+            <a href={donateUrl} target="_blank" rel="noopener noreferrer" className="text-sm underline">
               Donate
             </a>
           )}
