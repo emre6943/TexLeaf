@@ -18,6 +18,9 @@ const { db, schema } = await import("@/lib/db");
 const ORIGIN = "http://localhost:3013";
 process.env.APP_ORIGIN = ORIGIN;
 
+// The route handlers wrapped in `withUser` take Next's (req, ctx) pair.
+const ctx = { params: Promise.resolve({}) };
+
 function post(path: string, body: unknown, headers: Record<string, string> = {}) {
   return new Request(`${ORIGIN}${path}`, {
     method: "POST",
@@ -42,6 +45,12 @@ describe("auth exchange", () => {
     expect(res.status).toBe(403);
   });
 
+  it("refuses /api/me with no cookie, through the withUser wrapper", async () => {
+    const res = await me(new Request(`${ORIGIN}/api/me`), ctx);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Unauthorized" });
+  });
+
   it("creates the user, sets the cookie, serves /api/me, and logout revokes", async () => {
     const res = await exchange(post("/api/auth/exchange", { firebase_id_token: "good" }));
     expect(res.status).toBe(200);
@@ -51,7 +60,7 @@ describe("auth exchange", () => {
     expect(setCookie).toMatch(/SameSite=Lax/i);
     const cookie = setCookie.split(";")[0];
 
-    const meRes = await me(new Request(`${ORIGIN}/api/me`, { headers: { cookie } }));
+    const meRes = await me(new Request(`${ORIGIN}/api/me`, { headers: { cookie } }), ctx);
     expect(meRes.status).toBe(200);
     expect(await meRes.json()).toMatchObject({ user: { email: "a@example.com", displayName: "Ada" } });
 
@@ -62,7 +71,7 @@ describe("auth exchange", () => {
 
     const out = await logout(post("/api/auth/logout", {}, { cookie }));
     expect(out.status).toBe(204);
-    const after = await me(new Request(`${ORIGIN}/api/me`, { headers: { cookie } }));
+    const after = await me(new Request(`${ORIGIN}/api/me`, { headers: { cookie } }), ctx);
     expect(after.status).toBe(401);
   });
 });

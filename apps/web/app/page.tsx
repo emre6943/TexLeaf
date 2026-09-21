@@ -8,9 +8,11 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   // The proxy already redirects a cookie-less visitor; this second check is what
   // catches a cookie whose session has expired or been revoked, which the proxy
-  // cannot see (it has no database).
+  // cannot see (it has no database). `?stale=1` tells the login page to clear that
+  // dead cookie — a server component cannot — so the next visit is not bounced
+  // through here again.
   const user = await getUserFromCookie((await headers()).get("cookie"));
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?stale=1");
 
   return (
     <main className="flex flex-1 flex-col items-start gap-4 p-8">

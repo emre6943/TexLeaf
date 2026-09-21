@@ -1,13 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { firebaseConfigured, signInWithApple, signInWithGoogle } from "@/lib/firebase-client";
 import { safeNext } from "./safe-next";
 
-export function SignInButtons({ next }: { next: string | null }) {
+export function SignInButtons({ next, stale = false }: { next: string | null; stale?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"google" | "apple" | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // A cookie that no longer resolves to a session (expired, or revoked elsewhere)
+  // gets us bounced here by app/page.tsx with ?stale=1. A server component cannot
+  // clear a cookie, so the clearing happens from the client, through the same
+  // CSRF-checked, idempotent logout route.
+  useEffect(() => {
+    if (!stale) return;
+    void fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+  }, [stale]);
+
   if (!firebaseConfigured()) return <p>Sign-in is not configured on this deployment.</p>;
 
   async function run(kind: "google" | "apple") {

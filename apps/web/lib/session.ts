@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 
-export const SESSION_COOKIE = "texleaf_session";
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Re-exported so every server-side caller keeps one import site; `proxy.ts` imports
+// them from lib/session-constants directly to stay free of node:crypto.
+export { SESSION_COOKIE, SESSION_TTL_MS } from "./session-constants";
 
 export function newSessionToken(): string {
   return randomBytes(32).toString("base64url");

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import { verifyFirebaseIdToken } from "@/lib/firebase-admin";
+import { verifyFirebaseIdToken, type VerifiedIdentity } from "@/lib/firebase-admin";
 import { createSession, publicUser } from "@/lib/auth";
 import { SESSION_COOKIE, cookieOptions } from "@/lib/session";
 import { originAllowed } from "@/lib/origin";
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "firebase_id_token required" }, { status: 400 });
 
-  let identity;
+  let identity: VerifiedIdentity;
   try {
     identity = await verifyFirebaseIdToken(parsed.data.firebase_id_token);
   } catch {

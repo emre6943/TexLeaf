@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE } from "@/lib/session";
+import { SESSION_COOKIE } from "@/lib/session-constants";
 
 // The page/API gate. It checks only that a session cookie is PRESENT: the proxy
 // runs on an edge-style runtime with no database, so it cannot look the session

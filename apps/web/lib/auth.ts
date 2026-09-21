@@ -35,11 +35,22 @@ export async function deleteSessionByToken(token: string): Promise<void> {
   await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, hashToken(token)));
 }
 
-/** Route-handler guard: `const user = await requireUser(req)` — throws a 401 Response. */
-export async function requireUser(req: Request): Promise<User> {
-  const user = await getUserFromCookie(req.headers.get("cookie"));
-  if (!user) throw Response.json({ error: "Unauthorized" }, { status: 401 });
-  return user;
+/**
+ * Route-handler guard. A thrown `Response` is NOT caught by the App Router — it
+ * surfaces as a 500 — so the guard is a wrapper rather than an assertion:
+ *
+ *     export const GET = withUser(async (_req, user) => NextResponse.json(...));
+ */
+export type RouteContext = { params: Promise<Record<string, string>> };
+
+export function withUser(
+  handler: (req: Request, user: User, ctx: RouteContext) => Promise<Response>,
+): (req: Request, ctx: RouteContext) => Promise<Response> {
+  return async (req, ctx) => {
+    const user = await getUserFromCookie(req.headers.get("cookie"));
+    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return handler(req, user, ctx);
+  };
 }
 
 export function publicUser(u: User) {

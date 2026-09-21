@@ -50,6 +50,7 @@ pnpm build              # production build of apps/web
 | Database | PostgreSQL 18 + Drizzle ORM, hand-reviewed SQL migrations |
 | Auth | Firebase Auth (Google + Apple SSO), verified server-side with `firebase-admin` |
 | Sessions | Own `sessions` table; httpOnly `texleaf_session` cookie, SameSite=Lax, 30 days |
+| Route guard | `withUser()` from `lib/auth.ts` wraps a handler — a *thrown* `Response` becomes a 500 in the App Router, so the guard returns the 401 instead of throwing it |
 | Real-time | Yjs CRDT over a Hocuspocus WebSocket service (`apps/sync`), one Y.Doc per text file |
 | Compile | `apps/compiler` — TeX Live + `latexmk` under bubblewrap, never on the proxy network |
 | Storage | Cloudflare R2 for binaries and built PDFs; text lives in Postgres as Yjs docs |
