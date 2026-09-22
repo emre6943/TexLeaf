@@ -197,7 +197,7 @@ gate; when the sync service lands, add the prefix to the logged-out allowlist in
 
 ## Environment Variables
 
-See `apps/web/.env.example` (added in Task 2). No `.env` file is ever committed.
+See `apps/web/.env.example`. No `.env` file is ever committed.
 
 ## Testing
 
@@ -216,6 +216,31 @@ docblock; everything else runs in `node`.
 
 The Docker image build gates on `typecheck` + `test:unit` only, because integration tests need a
 live Postgres and cannot run inside an image build. `./restart.sh --test` runs both locally.
+
+## Where this stands (read this first when resuming)
+
+Last touched **2026-09-22**. Emre has not decided whether to continue; this section is the map
+back in.
+
+- **What exists**: plan 1 of 4 (the foundation) — workspace, DB layer, Firebase → cookie auth,
+  CSRF gate, Dockerfile + Coolify compose. 14 commits on local `main`, tree clean, **never
+  pushed** (`origin` is set to `git@github.com-emre:emre6943/TexLeaf.git`, the public repo exists
+  and is empty). 26 unit + 9 integration tests green; the image builds and runs locally.
+- **What does not exist**: `apps/sync`, `apps/compiler`, projects/files, the editor, sharing —
+  everything a user would see. The signed-in landing page says "Your projects will appear here".
+- **Design + plans**: spec `GigaChad/docs/superpowers/specs/2026-09-21-texleaf-design.md`;
+  plan 1 `GigaChad/docs/superpowers/plans/2026-09-21-texleaf-v1.md`. Plans 2 (files + compiler
+  sandbox), 3 (editor + Hocuspocus real-time) and 4 (sharing + donate polish) are **not written**;
+  the spec's "Implementation order" tasks 4–9 are their outline.
+- **Firebase**: project `texleaf` exists, web app registered, service account
+  `texleaf-admin@texleaf.iam.gserviceaccount.com` with its key in the local `apps/web/.env` only.
+  **Google sign-in is NOT enabled** — the console's Authentication → Get started → Google step
+  has to be clicked by a human (the API refuses: it needs billing or a console-created OAuth
+  client). Until then nobody can sign in, locally or in production. Apple needs a Services ID
+  and is off.
+- **Nothing is deployed.** No Coolify resource, no DNS record, no Kuma monitor.
+- **To resume**: enable Google in Firebase → `./restart.sh` → sign in at `localhost:3013` → push
+  `main` → do "Remaining human steps" below → write plan 2 from the spec.
 
 ## Status log
 
