@@ -5,3 +5,5 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+overrides:
+  '@grpc/grpc-js': ^1.13.6
